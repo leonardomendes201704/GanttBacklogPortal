@@ -1,0 +1,1583 @@
+@using System.Text.Json
+@using GanttBacklogPortal.Web.Models
+@model ProjectData
+@{
+    Layout = null;
+    var JsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gantt — Plataforma de RH</title>
+
+  <!-- UI rápida e moderna via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- DHTMLX Gantt via CDN -->
+  <link rel="stylesheet" href="https://cdn.dhtmlx.com/gantt/edge/dhtmlxgantt.css" />
+  <script src="https://cdn.dhtmlx.com/gantt/edge/dhtmlxgantt.js"></script>
+
+  <style>
+    :root {
+      --bg: #f4f4f5;
+      --panel: #ffffff;
+      --panel-border: #d4d4d8;
+      --muted: #71717a;
+      --text: #18181b;
+      --accent: #52525b;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      background: #f4f4f5;
+      color: #18181b;
+      overflow: hidden;
+    }
+
+    .app-shell {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 0.875rem;
+      padding: 1rem;
+      overflow: auto;
+    }
+
+    .app-layout {
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      background: #f4f4f5;
+      overflow: hidden;
+    }
+
+    .app-layout.sidebar-collapsed {
+      grid-template-columns: 72px minmax(0, 1fr);
+    }
+
+    .app-sidebar {
+      background: #18181b;
+      color: #f4f4f5;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      border-right: 1px solid #27272a;
+    }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 1rem;
+      border-bottom: 1px solid #27272a;
+      min-height: 68px;
+    }
+
+    .sidebar-logo {
+      display: grid;
+      place-items: center;
+      width: 2.25rem;
+      height: 2.25rem;
+      flex: 0 0 2.25rem;
+      border-radius: 10px;
+      background: #3f3f46;
+      font-weight: 900;
+    }
+
+    .sidebar-toggle {
+      margin-left: auto;
+      display: grid;
+      place-items: center;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 8px;
+      color: #e4e4e7;
+      border: 1px solid #3f3f46;
+      background: #27272a;
+    }
+
+    .sidebar-toggle:hover,
+    .sidebar-item:hover {
+      background: #27272a;
+    }
+
+    .sidebar-nav {
+      padding: 0.75rem;
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    .sidebar-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 2.75rem;
+      padding: 0 0.75rem;
+      border-radius: 10px;
+      color: #d4d4d8;
+      font-size: 0.875rem;
+      font-weight: 700;
+    }
+
+    .sidebar-item.active {
+      background: #3f3f46;
+      color: #ffffff;
+    }
+
+    .sidebar-icon {
+      width: 1.25rem;
+      height: 1.25rem;
+      flex: 0 0 1.25rem;
+      color: currentColor;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 0.75rem;
+      border-top: 1px solid #27272a;
+    }
+
+    .sidebar-collapsed .sidebar-title,
+    .sidebar-collapsed .sidebar-label,
+    .sidebar-collapsed .sidebar-footer-text {
+      display: none;
+    }
+
+    .sidebar-collapsed .sidebar-header,
+    .sidebar-collapsed .sidebar-item {
+      justify-content: center;
+      padding-left: 0;
+      padding-right: 0;
+    }
+
+    .sidebar-collapsed .sidebar-header {
+      position: relative;
+    }
+
+    .sidebar-collapsed .sidebar-toggle {
+      position: absolute;
+      right: -1rem;
+      top: 1rem;
+      z-index: 2;
+      margin-left: 0;
+      box-shadow: 0 4px 12px rgba(24, 24, 27, 0.22);
+    }
+
+    .app-shell > section {
+      margin-bottom: 0 !important;
+    }
+
+    .app-workspace {
+      flex: 1 0 auto;
+      min-height: 560px;
+    }
+
+    .app-gantt-card {
+      min-height: 0;
+    }
+
+    .app-gantt-card {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .glass {
+      background: #ffffff;
+      border: 1px solid #dbe4ef;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+      backdrop-filter: none;
+    }
+
+    .metric-card {
+      background: #ffffff;
+      border: 1px solid #d4d4d8;
+      border-left: 4px solid #52525b;
+      box-shadow: 0 8px 22px rgba(24, 24, 27, 0.06);
+    }
+
+    .chip {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #3f3f46;
+    }
+
+    .chip.active {
+      border-color: #52525b;
+      color: #27272a;
+      background: #f4f4f5;
+      box-shadow: 0 0 0 3px rgba(82, 82, 91, 0.12);
+    }
+
+    #gantt-wrapper {
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      overscroll-behavior: contain;
+      border-radius: 10px;
+      background: #fafafa;
+      border: 1px solid rgba(226, 232, 240, 0.9);
+    }
+
+    #gantt {
+      width: 100%;
+      height: 100%;
+      min-height: 520px;
+    }
+
+    .gantt_container,
+    .gantt_grid,
+    .gantt_task {
+      font-family: inherit;
+    }
+
+    .gantt_container {
+      border: 0;
+      color: #18181b;
+    }
+
+    .gantt_grid_scale,
+    .gantt_task_scale {
+      background: #fafafa;
+      color: #52525b;
+      font-weight: 800;
+    }
+
+    .gantt_grid_data .gantt_row,
+    .gantt_task_row {
+      border-color: #e4e4e7;
+    }
+
+    .gantt_grid_data .gantt_row:nth-child(even),
+    .gantt_task_row:nth-child(even) {
+      background: #f4f4f5;
+    }
+
+    .gantt_task_line {
+      border-radius: 8px;
+      border: 0;
+      font-weight: 800;
+    }
+
+    .gantt_task_progress {
+      background: rgba(15, 23, 42, 0.24);
+    }
+
+    .gantt_task_line.bar-planejamento { background: #27272a; }
+    .gantt_task_line.bar-ux { background: #71717a; }
+    .gantt_task_line.bar-backend { background: #52525b; }
+    .gantt_task_line.bar-frontend { background: #3f3f46; }
+    .gantt_task_line.bar-integracao { background: #57534e; }
+    .gantt_task_line.bar-qa { background: #78716c; }
+    .gantt_task_line.bar-release { background: #18181b; }
+    .gantt_task_line.bar-lgpd { background: #44403c; }
+
+    .gantt_link_arrow,
+    .gantt_task_link .gantt_line_wrapper div {
+      background: #64748b;
+    }
+
+    .details-panel {
+      background: #ffffff;
+      border: 1px solid #dbe4ef;
+    }
+
+    .table-row:hover {
+      background: #f8fafc;
+    }
+
+    .backlog-accordion summary {
+      list-style: none;
+      cursor: pointer;
+    }
+
+    .backlog-accordion summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .backlog-toggle::before {
+      content: "+";
+      display: inline-grid;
+      place-items: center;
+      width: 1.25rem;
+      height: 1.25rem;
+      border-radius: 999px;
+      border: 1px solid rgba(100, 116, 139, 0.35);
+      color: #3f3f46;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .backlog-accordion[open] .backlog-toggle::before {
+      content: "-";
+    }
+
+    .backlog-accordion .label-close {
+      display: none;
+    }
+
+    .backlog-accordion[open] .label-open {
+      display: none;
+    }
+
+    .backlog-accordion[open] .label-close {
+      display: inline;
+    }
+
+    .backlog-accordion[open] #add-backlog-item-btn {
+      display: inline-flex;
+    }
+
+    .task-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(10px);
+    }
+
+    .task-modal[hidden] {
+      display: none;
+    }
+
+    .task-modal-card {
+      width: min(720px, 100%);
+      max-height: min(720px, calc(100vh - 2rem));
+      overflow: auto;
+      box-shadow: 0 30px 90px rgba(2, 6, 23, 0.6);
+    }
+
+    .app-shell .glass,
+    .app-shell .metric-card,
+    .task-modal-card {
+      border-radius: 12px !important;
+    }
+
+    .app-shell h1 {
+      color: #18181b !important;
+      font-size: clamp(1.75rem, 2.5vw, 2.625rem) !important;
+      line-height: 1.1 !important;
+      letter-spacing: 0 !important;
+    }
+
+    .app-shell h2,
+    .app-shell h3,
+    .app-shell strong,
+    .app-shell .text-white {
+      color: #18181b !important;
+    }
+
+    .app-shell .text-slate-200,
+    .app-shell .text-slate-300 {
+      color: #52525b !important;
+    }
+
+    .app-shell .text-slate-400,
+    .app-shell .text-slate-500 {
+      color: #71717a !important;
+    }
+
+    .app-shell .bg-slate-200\/10 {
+      background: #f4f4f5 !important;
+    }
+
+    .app-shell .text-slate-700,
+    .app-shell .text-slate-700 {
+      color: #3f3f46 !important;
+    }
+
+    .app-shell .border-slate-300 {
+      border-color: #d4d4d8 !important;
+    }
+
+    .app-shell input,
+    .app-shell select {
+      background: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      color: #18181b !important;
+      border-radius: 10px !important;
+    }
+
+    .app-shell input::placeholder {
+      color: #94a3b8 !important;
+    }
+
+    .app-shell table thead {
+      background: #f8fafc !important;
+      color: #3f3f46 !important;
+    }
+
+    .app-shell table td,
+    .app-shell table th {
+      border-color: #e2e8f0 !important;
+    }
+
+    .app-shell .rounded-2xl,
+    .app-shell .rounded-3xl {
+      border-radius: 10px !important;
+    }
+
+    .app-shell .text-slate-950,
+    .app-shell .text-slate-900,
+    .app-shell .text-slate-800,
+    .app-shell .text-slate-700,
+    .app-shell .text-slate-600,
+    .app-shell .text-slate-500,
+    .app-shell .text-slate-400,
+    .app-shell .text-slate-300,
+    .app-shell .text-slate-200,
+    .app-shell .text-slate-100 {
+      color: #3f3f46 !important;
+    }
+
+    .app-shell .text-white,
+    .app-shell strong,
+    .app-shell h1,
+    .app-shell h2,
+    .app-shell h3,
+    .app-shell h4 {
+      color: #18181b !important;
+    }
+
+    .app-shell .bg-slate-950,
+    .app-shell .bg-slate-900,
+    .app-shell .bg-slate-800 {
+      background-color: #27272a !important;
+    }
+
+    .app-shell .bg-slate-950.text-white,
+    .app-shell .bg-slate-900.text-white,
+    .app-shell .bg-slate-800.text-white,
+    .app-shell button.bg-slate-950,
+    .app-shell button.bg-slate-900,
+    .app-shell button.bg-slate-800 {
+      color: #ffffff !important;
+    }
+
+    .app-shell .bg-slate-200,
+    .app-shell .bg-slate-100,
+    .app-shell .bg-slate-50 {
+      background-color: #f4f4f5 !important;
+    }
+
+    .app-shell .border-slate-700,
+    .app-shell .border-slate-300 {
+      border-color: #d4d4d8 !important;
+    }
+
+    @@media (max-width: 900px) {
+      body {
+        overflow: auto;
+      }
+
+      .app-shell {
+        min-height: 100vh;
+        height: auto;
+        overflow: visible;
+      }
+
+      #gantt { min-width: 860px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app-layout" class="app-layout">
+    <aside class="app-sidebar" aria-label="Navegação do projeto">
+      <div class="sidebar-header">
+        <div class="sidebar-logo" aria-hidden="true">RH</div>
+        <div class="sidebar-title min-w-0">
+          <p class="text-xs font-black uppercase tracking-wide text-zinc-400">Projeto</p>
+          <p class="truncate text-sm font-black text-white">Portal RH</p>
+        </div>
+        <button id="sidebar-toggle" type="button" class="sidebar-toggle" aria-label="Recolher menu lateral" aria-expanded="true">
+          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="m15 18-6-6 6-6"></path>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a href="#" class="sidebar-item active" title="Visão geral">
+          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M3 13h8V3H3v10Z"></path><path d="M13 21h8V3h-8v18Z"></path><path d="M3 21h8v-6H3v6Z"></path>
+          </svg>
+          <span class="sidebar-label">Visão geral</span>
+        </a>
+        <a href="#" class="sidebar-item" title="Backlog">
+          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M3 6h.01"></path><path d="M3 12h.01"></path><path d="M3 18h.01"></path>
+          </svg>
+          <span class="sidebar-label">Backlog</span>
+        </a>
+        <a href="#" class="sidebar-item" title="Board">
+          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="4" width="5" height="16" rx="1"></rect><rect x="10" y="4" width="5" height="16" rx="1"></rect><rect x="17" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
+          <span class="sidebar-label">Board</span>
+        </a>
+        <a href="#" class="sidebar-item" title="Sprints">
+          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 7h16"></path><path d="M4 12h10"></path><path d="M4 17h7"></path><path d="m17 15 2 2 3-4"></path>
+          </svg>
+          <span class="sidebar-label">Sprints</span>
+        </a>
+        <a href="#" class="sidebar-item" title="Roadmap">
+          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 19V5"></path><path d="M4 7h7l1 2h8v7h-8l-1-2H4"></path>
+          </svg>
+          <span class="sidebar-label">Roadmap</span>
+        </a>
+        <a href="#" class="sidebar-item" title="Relatórios">
+          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 19V5"></path><path d="M8 17v-6"></path><path d="M13 17V7"></path><path d="M18 17v-3"></path>
+          </svg>
+          <span class="sidebar-label">Relatórios</span>
+        </a>
+        <a href="#" class="sidebar-item" title="Equipe">
+          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span class="sidebar-label">Equipe</span>
+        </a>
+        <a href="#" class="sidebar-item" title="Configurações">
+          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 15.5A3.5 3.5 0 1 0 12 8a3.5 3.5 0 0 0 0 7.5Z"></path><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.65 1.65 0 0 0 15 19.4a1.65 1.65 0 0 0-1 .6 1.65 1.65 0 0 0-.4 1.08V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 8 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.6 15a1.65 1.65 0 0 0-.6-1 1.65 1.65 0 0 0-1.08-.4H2a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 3.6 8a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 8 3.6a1.65 1.65 0 0 0 1-.6A1.65 1.65 0 0 0 9.4 1.92V2a2 2 0 1 1 4 0v.09A1.65 1.65 0 0 0 15 3.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 8c.24.39.6.72 1 .9.33.14.7.2 1.08.2H22a2 2 0 1 1 0 4h-.09c-.38 0-.75.06-1.08.2-.4.18-.76.51-1 .9Z"></path>
+          </svg>
+          <span class="sidebar-label">Configurações</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-item">
+          <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path>
+          </svg>
+          <span class="sidebar-footer-text">Ambiente demonstrativo</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="app-shell">
+    <section class="glass rounded-[2rem] p-5 lg:p-8 mb-6">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div>
+          <div class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold tracking-wide uppercase bg-slate-200/10 text-slate-700 border border-slate-300 mb-4">
+            Roadmap operacional · Portfólio RH · Gantt executivo
+          </div>
+          <h1 class="text-3xl lg:text-5xl font-black tracking-tight text-white">
+            Plataforma de RH — Plano de Desenvolvimento
+          </h1>
+          <p class="text-slate-300 mt-3 max-w-3xl">
+            Visão consolidada para acompanhar prazos, responsáveis, dependências, progresso e riscos
+            do ciclo de desenvolvimento da plataforma integrada ao TOTVS RM.
+          </p>
+        </div>
+
+        <div class="details-panel rounded-3xl p-5 min-w-[280px]">
+          <div class="flex items-center justify-between gap-3">
+            <p class="text-xs uppercase tracking-wider text-slate-400 font-bold">Projeto</p>
+            <button id="switch-project-btn" type="button" class="chip rounded-2xl px-3 py-2 text-xs font-black">
+              Trocar
+            </button>
+          </div>
+          <h2 id="project-name" class="text-xl font-black text-white mt-1">—</h2>
+          <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <p class="text-slate-400">Início</p>
+              <p id="project-start" class="font-bold text-white">—</p>
+            </div>
+            <div>
+              <p class="text-slate-400">Fim previsto</p>
+              <p id="project-end" class="font-bold text-white">—</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="metric-card rounded-3xl p-5">
+        <p class="text-slate-400 text-sm font-semibold">Tarefas</p>
+        <p id="metric-total" class="text-3xl font-black mt-2">0</p>
+      </div>
+      <div class="metric-card rounded-3xl p-5">
+        <p class="text-slate-400 text-sm font-semibold">Progresso médio</p>
+        <p id="metric-progress" class="text-3xl font-black mt-2">0%</p>
+      </div>
+      <div class="metric-card rounded-3xl p-5">
+        <p class="text-slate-400 text-sm font-semibold">Em andamento</p>
+        <p id="metric-running" class="text-3xl font-black mt-2">0</p>
+      </div>
+      <div class="metric-card rounded-3xl p-5">
+        <p class="text-slate-400 text-sm font-semibold">Atrasadas</p>
+        <p id="metric-late" class="text-3xl font-black mt-2">0</p>
+      </div>
+    </section>
+
+    <section class="glass rounded-[2rem] p-4 lg:p-5 mb-6">
+      <details class="backlog-accordion">
+        <summary class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 class="text-xl font-black text-white">Backlog resumido</h2>
+            <p class="text-sm text-slate-400">Lista operacional sincronizada com o cronograma.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="add-backlog-item-btn" type="button" class="hidden rounded-2xl px-4 py-3 text-sm font-black bg-slate-800 text-white hover:bg-slate-900 transition">
+              Adicionar item
+            </button>
+            <span class="backlog-toggle inline-flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-black bg-slate-200/10 text-slate-700 border border-slate-300">
+              <span class="label-open">Expandir</span>
+              <span class="label-close">Recolher</span>
+            </span>
+          </div>
+        </summary>
+
+        <div class="mt-4 overflow-x-auto rounded-3xl border border-slate-700/60">
+          <table class="w-full min-w-[980px] text-sm">
+            <thead class="bg-slate-950/60 text-slate-300">
+              <tr>
+                <th class="text-left p-4">ID</th>
+                <th class="text-left p-4">Tarefa</th>
+                <th class="text-left p-4">Squad</th>
+                <th class="text-left p-4">Responsável</th>
+                <th class="text-left p-4">Status</th>
+                <th class="text-left p-4">Período</th>
+                <th class="text-left p-4">%</th>
+              </tr>
+            </thead>
+            <tbody id="task-table" class="divide-y divide-slate-700/50"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="glass rounded-[2rem] p-4 lg:p-5 mb-6">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+        <div class="flex flex-col md:flex-row gap-3 flex-1">
+          <input id="search-input" type="search" placeholder="Buscar tarefa, módulo, responsável..."
+            class="w-full rounded-2xl bg-slate-950/70 border border-slate-700 px-4 py-3 text-slate-100 placeholder:text-slate-500 outline-none focus:border-slate-600" />
+
+          <select id="squad-filter" class="rounded-2xl bg-slate-950/70 border border-slate-700 px-4 py-3 text-slate-100 outline-none focus:border-slate-600">
+            <option value="all">Todas as squads</option>
+          </select>
+
+          <select id="status-filter" class="rounded-2xl bg-slate-950/70 border border-slate-700 px-4 py-3 text-slate-100 outline-none focus:border-slate-600">
+            <option value="all">Todos os status</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button class="chip active rounded-2xl px-4 py-3 text-sm font-bold" data-view="Week">Semana</button>
+          <button class="chip rounded-2xl px-4 py-3 text-sm font-bold" data-view="Month">Mês</button>
+          <button class="chip rounded-2xl px-4 py-3 text-sm font-bold" data-view="Year">Ano</button>
+          <button id="reset-btn" class="chip rounded-2xl px-4 py-3 text-sm font-bold">Reset</button>
+          <button id="export-btn" class="rounded-2xl px-4 py-3 text-sm font-black bg-slate-200 text-slate-950 hover:bg-slate-300 transition">
+            Exportar JSON
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="app-workspace">
+      <div class="app-gantt-card glass rounded-[2rem] p-4 lg:p-5 overflow-hidden">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-xl font-black text-white">Cronograma visual</h2>
+            <p class="text-sm text-slate-400">Acompanhe prazos, dependências e evolução das entregas.</p>
+          </div>
+          <span id="visible-counter" class="text-sm font-bold text-slate-700 bg-slate-200/10 border border-slate-300 rounded-full px-3 py-1">0 visíveis</span>
+        </div>
+        <div id="gantt-wrapper">
+          <div id="gantt"></div>
+        </div>
+      </div>
+    </section>
+
+    <div id="task-modal" class="task-modal" role="dialog" aria-modal="true" aria-labelledby="selected-title" hidden>
+      <div class="task-modal-card details-panel rounded-[2rem] p-5 lg:p-6">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-slate-400 font-black">Tarefa selecionada</p>
+            <h3 id="selected-title" class="text-lg lg:text-xl font-bold text-white mt-1">Clique em uma barra</h3>
+          </div>
+          <button id="close-task-modal" type="button" class="chip rounded-2xl px-4 py-3 text-sm font-black" aria-label="Fechar detalhes da tarefa">
+            Fechar
+          </button>
+        </div>
+
+        <form id="task-form" class="mt-5 space-y-4">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="task-name">Nome da tarefa</label>
+            <input id="task-name" type="text" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="task-description">Descrição</label>
+            <textarea id="task-description" rows="3" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600"></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="task-owner">Responsável</label>
+              <input id="task-owner" type="text" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="task-squad">Squad</label>
+              <input id="task-squad" type="text" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="task-status">Status</label>
+              <select id="task-status" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600">
+                <option>Concluído</option>
+                <option>Em andamento</option>
+                <option>Planejado</option>
+                <option>Bloqueado</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="task-priority">Prioridade</label>
+              <select id="task-priority" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600">
+                <option>Crítica</option>
+                <option>Alta</option>
+                <option>Média</option>
+                <option>Baixa</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="task-progress">Progresso (%)</label>
+              <input id="task-progress" type="number" min="0" max="100" step="1" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="task-start">Início</label>
+              <input id="task-start" type="date" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="task-end">Fim</label>
+              <input id="task-end" type="date" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600" />
+            </div>
+          </div>
+
+          <p id="task-form-error" class="hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"></p>
+
+          <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
+            <button id="cancel-task-edit" type="button" class="chip rounded-2xl px-4 py-3 text-sm font-black">
+              Cancelar
+            </button>
+            <button type="submit" class="rounded-2xl px-4 py-3 text-sm font-black bg-slate-800 text-white hover:bg-slate-900 transition">
+              Salvar alterações
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="new-task-modal" class="task-modal" role="dialog" aria-modal="true" aria-labelledby="new-task-modal-title" hidden>
+      <div class="task-modal-card details-panel rounded-[2rem] p-5 lg:p-6">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-slate-400 font-black">Novo item do backlog</p>
+            <h3 id="new-task-modal-title" class="text-lg lg:text-xl font-bold text-white mt-1">Adicionar tarefa</h3>
+          </div>
+          <button id="close-new-task-modal" type="button" class="chip rounded-2xl px-4 py-3 text-sm font-black" aria-label="Fechar novo item">
+            Fechar
+          </button>
+        </div>
+
+        <form id="new-task-form" class="mt-5 space-y-4">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="new-task-name">Nome da tarefa</label>
+            <input id="new-task-name" type="text" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="new-task-description">Descrição</label>
+            <textarea id="new-task-description" rows="3" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600"></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="new-task-owner">Responsável</label>
+              <input id="new-task-owner" type="text" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="new-task-squad">Squad</label>
+              <input id="new-task-squad" type="text" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="new-task-status">Status</label>
+              <select id="new-task-status" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600">
+                <option>Planejado</option>
+                <option>Em andamento</option>
+                <option>Concluído</option>
+                <option>Bloqueado</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="new-task-priority">Prioridade</label>
+              <select id="new-task-priority" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600">
+                <option>Média</option>
+                <option>Alta</option>
+                <option>Crítica</option>
+                <option>Baixa</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="new-task-progress">Progresso (%)</label>
+              <input id="new-task-progress" type="number" min="0" max="100" step="1" value="0" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="new-task-start">Início</label>
+              <input id="new-task-start" type="date" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="new-task-end">Fim</label>
+              <input id="new-task-end" type="date" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2" for="new-task-dependency">Dependência</label>
+              <select id="new-task-dependency" class="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-slate-600">
+                <option value="">Sem dependência</option>
+              </select>
+            </div>
+          </div>
+
+          <p id="new-task-form-error" class="hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"></p>
+
+          <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
+            <button id="cancel-new-task" type="button" class="chip rounded-2xl px-4 py-3 text-sm font-black">
+              Cancelar
+            </button>
+            <button type="submit" class="rounded-2xl px-4 py-3 text-sm font-black bg-slate-800 text-white hover:bg-slate-900 transition">
+              Adicionar ao backlog
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="project-modal" class="task-modal" role="dialog" aria-modal="true" aria-labelledby="project-modal-title" hidden>
+      <div class="task-modal-card details-panel rounded-[2rem] p-5 lg:p-6">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-slate-400 font-black">Selecionar projeto</p>
+            <h3 id="project-modal-title" class="text-lg lg:text-xl font-bold text-white mt-1">Projetos disponíveis</h3>
+          </div>
+          <button id="close-project-modal" type="button" class="chip rounded-2xl px-4 py-3 text-sm font-black" aria-label="Fechar seleção de projeto">
+            Fechar
+          </button>
+        </div>
+
+        <div id="project-list" class="mt-5 space-y-3"></div>
+      </div>
+    </div>
+    </main>
+  </div>
+
+  <script>
+    // ==========================================================
+    // 1) JSON mockado — troque este objeto por dados da sua API
+    // ==========================================================
+    const projectData = @Html.Raw(JsonSerializer.Serialize(Model, JsonOptions));
+
+    // ==========================================================
+    // 2) Estado da tela
+    // ==========================================================
+    let currentView = "Week";
+    let ganttInitialized = false;
+    let selectedTaskId = null;
+
+    const els = {
+      projectName: document.getElementById("project-name"),
+      projectStart: document.getElementById("project-start"),
+      projectEnd: document.getElementById("project-end"),
+      total: document.getElementById("metric-total"),
+      progress: document.getElementById("metric-progress"),
+      running: document.getElementById("metric-running"),
+      late: document.getElementById("metric-late"),
+      search: document.getElementById("search-input"),
+      squad: document.getElementById("squad-filter"),
+      status: document.getElementById("status-filter"),
+      backlogAccordion: document.querySelector(".backlog-accordion"),
+      addBacklogItemBtn: document.getElementById("add-backlog-item-btn"),
+      table: document.getElementById("task-table"),
+      gantt: document.getElementById("gantt"),
+      ganttWrapper: document.getElementById("gantt-wrapper"),
+      visibleCounter: document.getElementById("visible-counter"),
+      selectedTitle: document.getElementById("selected-title"),
+      taskModal: document.getElementById("task-modal"),
+      closeTaskModal: document.getElementById("close-task-modal"),
+      taskForm: document.getElementById("task-form"),
+      taskFormError: document.getElementById("task-form-error"),
+      taskName: document.getElementById("task-name"),
+      taskDescription: document.getElementById("task-description"),
+      taskOwner: document.getElementById("task-owner"),
+      taskSquad: document.getElementById("task-squad"),
+      taskStatus: document.getElementById("task-status"),
+      taskPriority: document.getElementById("task-priority"),
+      taskProgress: document.getElementById("task-progress"),
+      taskStart: document.getElementById("task-start"),
+      taskEnd: document.getElementById("task-end"),
+      cancelTaskEdit: document.getElementById("cancel-task-edit"),
+      switchProjectBtn: document.getElementById("switch-project-btn"),
+      projectModal: document.getElementById("project-modal"),
+      closeProjectModal: document.getElementById("close-project-modal"),
+      projectList: document.getElementById("project-list"),
+      appLayout: document.getElementById("app-layout"),
+      sidebarToggle: document.getElementById("sidebar-toggle"),
+      newTaskModal: document.getElementById("new-task-modal"),
+      closeNewTaskModal: document.getElementById("close-new-task-modal"),
+      newTaskForm: document.getElementById("new-task-form"),
+      newTaskFormError: document.getElementById("new-task-form-error"),
+      newTaskName: document.getElementById("new-task-name"),
+      newTaskDescription: document.getElementById("new-task-description"),
+      newTaskOwner: document.getElementById("new-task-owner"),
+      newTaskSquad: document.getElementById("new-task-squad"),
+      newTaskStatus: document.getElementById("new-task-status"),
+      newTaskPriority: document.getElementById("new-task-priority"),
+      newTaskProgress: document.getElementById("new-task-progress"),
+      newTaskStart: document.getElementById("new-task-start"),
+      newTaskEnd: document.getElementById("new-task-end"),
+      newTaskDependency: document.getElementById("new-task-dependency"),
+      cancelNewTask: document.getElementById("cancel-new-task"),
+      resetBtn: document.getElementById("reset-btn"),
+      exportBtn: document.getElementById("export-btn")
+    };
+
+    // ==========================================================
+    // 3) Helpers
+    // ==========================================================
+    function parseLocalDate(iso) {
+      return new Date(`${iso}T12:00:00`);
+    }
+
+    function formatDate(iso) {
+      return new Intl.DateTimeFormat("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric"
+      }).format(parseLocalDate(iso));
+    }
+
+    function formatIsoDate(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function normalize(value) {
+      return String(value || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function statusBadge(status) {
+      const map = {
+        "Concluído": "bg-emerald-400/15 text-emerald-200 border-emerald-300/20",
+        "Em andamento": "bg-slate-200/15 text-slate-700 border-slate-300",
+        "Planejado": "bg-slate-400/15 text-slate-200 border-slate-300/20",
+        "Bloqueado": "bg-red-400/15 text-red-200 border-red-300/20"
+      };
+      return map[status] || "bg-slate-400/15 text-slate-200 border-slate-300/20";
+    }
+
+    function getUnique(field) {
+      return [...new Set(projectData.tasks.map(task => task[field]))].filter(Boolean).sort();
+    }
+
+    function getFilteredTasks() {
+      const term = normalize(els.search.value);
+      const squad = els.squad.value;
+      const status = els.status.value;
+
+      return projectData.tasks.filter(task => {
+        const searchable = normalize(`${task.id} ${task.name} ${task.squad} ${task.owner} ${task.status} ${task.description}`);
+        const matchesSearch = !term || searchable.includes(term);
+        const matchesSquad = squad === "all" || task.squad === squad;
+        const matchesStatus = status === "all" || task.status === status;
+        return matchesSearch && matchesSquad && matchesStatus;
+      });
+    }
+
+    function stripInvalidDependencies(tasks) {
+      const visibleIds = new Set(tasks.map(task => task.id));
+      return tasks.map(task => ({
+        ...task,
+        dependencies: String(task.dependencies || "")
+          .split(",")
+          .map(dep => dep.trim())
+          .filter(dep => visibleIds.has(dep))
+          .join(", ")
+      }));
+    }
+
+    function getOriginalTask(taskId) {
+      return projectData.tasks.find(task => String(task.id) === String(taskId));
+    }
+
+    function getNextTaskId() {
+      const nextNumber = projectData.tasks.reduce((max, task) => {
+        const match = String(task.id).match(/^RH-(\d+)$/);
+        return match ? Math.max(max, Number(match[1])) : max;
+      }, 0) + 1;
+
+      return `RH-${String(nextNumber).padStart(3, "0")}`;
+    }
+
+    function buildDhtmlxData(tasks) {
+      const safeTasks = stripInvalidDependencies(tasks);
+      const data = safeTasks.map(task => ({
+        id: task.id,
+        text: task.name,
+        start_date: task.start,
+        end_date: task.end,
+        progress: Math.max(0, Math.min(1, Number(task.progress || 0) / 100)),
+        owner: task.owner,
+        squad: task.squad,
+        status: task.status,
+        description: task.description,
+        priority: task.priority,
+        custom_class: task.custom_class,
+        open: true
+      }));
+
+      const links = safeTasks.flatMap(task => String(task.dependencies || "")
+        .split(",")
+        .map(dep => dep.trim())
+        .filter(Boolean)
+        .map(dep => ({
+          id: `${dep}-${task.id}`,
+          source: dep,
+          target: task.id,
+          type: "0"
+        })));
+
+      return { data, links };
+    }
+
+    // ==========================================================
+    // 4) Renderizações
+    // ==========================================================
+    function fillFilters() {
+      const currentSquad = els.squad.value || "all";
+      const currentStatus = els.status.value || "all";
+
+      els.squad.innerHTML = `<option value="all">Todas as squads</option>`;
+      els.status.innerHTML = `<option value="all">Todos os status</option>`;
+
+      getUnique("squad").forEach(squad => {
+        const option = document.createElement("option");
+        option.value = squad;
+        option.textContent = squad;
+        els.squad.appendChild(option);
+      });
+
+      getUnique("status").forEach(status => {
+        const option = document.createElement("option");
+        option.value = status;
+        option.textContent = status;
+        els.status.appendChild(option);
+      });
+
+      els.squad.value = [...els.squad.options].some(option => option.value === currentSquad) ? currentSquad : "all";
+      els.status.value = [...els.status.options].some(option => option.value === currentStatus) ? currentStatus : "all";
+    }
+
+    function renderHeader() {
+      els.projectName.textContent = projectData.project.name;
+      els.projectStart.textContent = formatDate(projectData.project.start);
+      els.projectEnd.textContent = formatDate(projectData.project.end);
+    }
+
+    function renderProjectList() {
+      const projects = [projectData.project];
+      els.projectList.innerHTML = projects.map(project => `
+        <button type="button" data-project-id="${project.id}" class="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-4 text-left transition hover:border-slate-500 hover:bg-slate-100">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <p class="text-xs font-black uppercase tracking-wide text-slate-700">Projeto atual</p>
+              <h4 class="mt-1 text-base font-black text-slate-950">${project.name}</h4>
+              <p class="mt-2 text-sm text-slate-600">${project.objective || "Sem objetivo informado."}</p>
+            </div>
+            <span class="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-black text-slate-700">Selecionado</span>
+          </div>
+          <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <p class="text-slate-500">Início</p>
+              <strong class="text-slate-950">${formatDate(project.start)}</strong>
+            </div>
+            <div>
+              <p class="text-slate-500">Fim previsto</p>
+              <strong class="text-slate-950">${formatDate(project.end)}</strong>
+            </div>
+          </div>
+        </button>
+      `).join("");
+
+      els.projectList.querySelectorAll("[data-project-id]").forEach(button => {
+        button.addEventListener("click", closeProjectModal);
+      });
+    }
+
+    function updateProjectBounds() {
+      const starts = projectData.tasks.map(task => task.start).sort();
+      const ends = projectData.tasks.map(task => task.end).sort();
+      projectData.project.start = starts[0] || projectData.project.start;
+      projectData.project.end = ends[ends.length - 1] || projectData.project.end;
+      renderHeader();
+    }
+
+    function renderMetrics(tasks) {
+      const total = tasks.length;
+      const averageProgress = total ? Math.round(tasks.reduce((sum, task) => sum + task.progress, 0) / total) : 0;
+      const running = tasks.filter(task => task.status === "Em andamento").length;
+      const today = new Date();
+      const late = tasks.filter(task => parseLocalDate(task.end) < today && task.progress < 100).length;
+
+      els.total.textContent = total;
+      els.progress.textContent = `${averageProgress}%`;
+      els.running.textContent = running;
+      els.late.textContent = late;
+      els.visibleCounter.textContent = `${total} visíveis`;
+    }
+
+    function renderTable(tasks) {
+      els.table.innerHTML = tasks.map(task => `
+        <tr class="table-row cursor-pointer transition" data-task-id="${task.id}">
+          <td class="p-4 font-black text-slate-700">${task.id}</td>
+          <td class="p-4">
+            <p class="font-bold text-white">${task.name}</p>
+            <p class="text-xs text-slate-400 mt-1">${task.description}</p>
+          </td>
+          <td class="p-4 text-slate-300">${task.squad}</td>
+          <td class="p-4 text-slate-300">${task.owner}</td>
+          <td class="p-4">
+            <span class="inline-flex rounded-full border px-3 py-1 text-xs font-bold ${statusBadge(task.status)}">${task.status}</span>
+          </td>
+          <td class="p-4 text-slate-300">${formatDate(task.start)} → ${formatDate(task.end)}</td>
+          <td class="p-4 font-black text-white">${task.progress}%</td>
+        </tr>
+      `).join("");
+
+      document.querySelectorAll("[data-task-id]").forEach(row => {
+        row.addEventListener("click", () => {
+          const task = projectData.tasks.find(item => item.id === row.dataset.taskId);
+          if (task) selectTask(task);
+        });
+      });
+    }
+
+    function configureGanttScale() {
+      const formatDay = gantt.date.date_to_str("%d/%m");
+      const formatMonth = date => new Intl.DateTimeFormat("pt-BR", {
+        month: "short",
+        year: "numeric"
+      }).format(date);
+      const formatMonthShort = date => new Intl.DateTimeFormat("pt-BR", {
+        month: "short"
+      }).format(date);
+      const formatYear = gantt.date.date_to_str("%Y");
+
+      if (currentView === "Month") {
+        gantt.config.scale_height = 58;
+        gantt.config.scales = [
+          { unit: "month", step: 1, format: formatMonth },
+          { unit: "week", step: 1, format: date => `Sem. ${gantt.date.date_to_str("%W")(date)}` }
+        ];
+        return;
+      }
+
+      if (currentView === "Year") {
+        gantt.config.scale_height = 58;
+        gantt.config.scales = [
+          { unit: "year", step: 1, format: formatYear },
+          { unit: "month", step: 1, format: formatMonthShort }
+        ];
+        return;
+      }
+
+      gantt.config.scale_height = 58;
+      gantt.config.scales = [
+        { unit: "week", step: 1, format: date => `Sem. ${gantt.date.date_to_str("%W")(date)}` },
+        { unit: "day", step: 1, format: formatDay }
+      ];
+    }
+
+    function initGantt() {
+      if (ganttInitialized) return;
+
+      gantt.config.date_format = "%Y-%m-%d";
+      gantt.config.readonly = false;
+      gantt.config.drag_links = false;
+      gantt.config.grid_width = 420;
+      gantt.config.row_height = 42;
+      gantt.config.bar_height = 26;
+      gantt.config.show_progress = true;
+      gantt.config.open_tree_initially = true;
+      gantt.config.columns = [
+        { name: "text", label: "Tarefa", tree: true, width: 260, resize: true },
+        { name: "squad", label: "Squad", align: "left", width: 100, resize: true },
+        { name: "progress", label: "%", align: "center", width: 60, template: task => `${Math.round((task.progress || 0) * 100)}%` }
+      ];
+
+      gantt.templates.task_class = (_start, _end, task) => task.custom_class || "";
+      gantt.templates.tooltip_text = (_start, _end, task) => `
+        <strong>${task.text}</strong><br>
+        ${formatDate(formatIsoDate(task.start_date))} → ${formatDate(formatIsoDate(task.end_date))}<br>
+        ${task.squad || "—"} · ${Math.round((task.progress || 0) * 100)}%
+      `;
+
+      gantt.attachEvent("onTaskClick", id => {
+        const task = getOriginalTask(id);
+        if (task) selectTask(task);
+        return true;
+      });
+
+      gantt.attachEvent("onAfterTaskDrag", id => {
+        const changed = gantt.getTask(id);
+        const original = getOriginalTask(id);
+        if (!original) return;
+
+        original.start = formatIsoDate(changed.start_date);
+        original.end = formatIsoDate(changed.end_date);
+        original.progress = Math.round((changed.progress || 0) * 100);
+        refresh(false);
+      });
+
+      gantt.init("gantt");
+      ganttInitialized = true;
+    }
+
+    function renderGantt(tasks) {
+      initGantt();
+      configureGanttScale();
+      gantt.clearAll();
+
+      if (!tasks.length) {
+        gantt.parse({ data: [], links: [] });
+        gantt.render();
+        return;
+      }
+
+      gantt.parse(buildDhtmlxData(tasks));
+      gantt.render();
+    }
+
+    function selectTask(task) {
+      selectedTaskId = task.id;
+      els.selectedTitle.textContent = `${task.id} · Editar tarefa`;
+      els.taskName.value = task.name || "";
+      els.taskDescription.value = task.description || "";
+      els.taskOwner.value = task.owner || "";
+      els.taskSquad.value = task.squad || "";
+      els.taskStatus.value = task.status || "Planejado";
+      els.taskPriority.value = task.priority || "Média";
+      els.taskProgress.value = Number(task.progress || 0);
+      els.taskStart.value = task.start || "";
+      els.taskEnd.value = task.end || "";
+      clearTaskFormError();
+      openTaskModal();
+    }
+
+    function openTaskModal() {
+      els.taskModal.hidden = false;
+      els.closeTaskModal.focus();
+    }
+
+    function closeTaskModal() {
+      els.taskModal.hidden = true;
+    }
+
+    function openProjectModal() {
+      renderProjectList();
+      els.projectModal.hidden = false;
+      els.closeProjectModal.focus();
+    }
+
+    function closeProjectModal() {
+      els.projectModal.hidden = true;
+    }
+
+    function clearNewTaskFormError() {
+      els.newTaskFormError.textContent = "";
+      els.newTaskFormError.classList.add("hidden");
+    }
+
+    function showNewTaskFormError(message) {
+      els.newTaskFormError.textContent = message;
+      els.newTaskFormError.classList.remove("hidden");
+    }
+
+    function fillNewTaskDependencyOptions() {
+      els.newTaskDependency.innerHTML = `
+        <option value="">Sem dependência</option>
+        ${projectData.tasks.map(task => `<option value="${task.id}">${task.id} · ${task.name}</option>`).join("")}
+      `;
+    }
+
+    function openNewTaskModal() {
+      const lastTask = projectData.tasks[projectData.tasks.length - 1];
+      const defaultStart = lastTask?.end || projectData.project.start;
+
+      els.newTaskForm.reset();
+      els.newTaskStatus.value = "Planejado";
+      els.newTaskPriority.value = "Média";
+      els.newTaskProgress.value = "0";
+      els.newTaskStart.value = defaultStart;
+      els.newTaskEnd.value = defaultStart;
+      fillNewTaskDependencyOptions();
+      if (lastTask) els.newTaskDependency.value = lastTask.id;
+      clearNewTaskFormError();
+
+      els.newTaskModal.hidden = false;
+      els.newTaskName.focus();
+    }
+
+    function closeNewTaskModal() {
+      els.newTaskModal.hidden = true;
+    }
+
+    function toggleSidebar() {
+      const isCollapsed = els.appLayout.classList.toggle("sidebar-collapsed");
+      els.sidebarToggle.setAttribute("aria-expanded", String(!isCollapsed));
+      els.sidebarToggle.setAttribute("aria-label", isCollapsed ? "Expandir menu lateral" : "Recolher menu lateral");
+      els.sidebarToggle.querySelector("path").setAttribute("d", isCollapsed ? "m9 18 6-6-6-6" : "m15 18-6-6 6-6");
+    }
+
+    function clearTaskFormError() {
+      els.taskFormError.textContent = "";
+      els.taskFormError.classList.add("hidden");
+    }
+
+    function showTaskFormError(message) {
+      els.taskFormError.textContent = message;
+      els.taskFormError.classList.remove("hidden");
+    }
+
+    function saveSelectedTask() {
+      const task = getOriginalTask(selectedTaskId);
+      if (!task) {
+        showTaskFormError("Não foi possível localizar a tarefa selecionada.");
+        return;
+      }
+
+      const name = els.taskName.value.trim();
+      const start = els.taskStart.value;
+      const end = els.taskEnd.value;
+      const progress = Number(els.taskProgress.value);
+
+      if (!name) {
+        showTaskFormError("Informe o nome da tarefa.");
+        return;
+      }
+
+      if (!start || !end) {
+        showTaskFormError("Informe as datas de início e fim.");
+        return;
+      }
+
+      if (parseLocalDate(end) < parseLocalDate(start)) {
+        showTaskFormError("A data de fim não pode ser anterior à data de início.");
+        return;
+      }
+
+      if (Number.isNaN(progress) || progress < 0 || progress > 100) {
+        showTaskFormError("O progresso precisa estar entre 0 e 100.");
+        return;
+      }
+
+      task.name = name;
+      task.description = els.taskDescription.value.trim();
+      task.owner = els.taskOwner.value.trim();
+      task.squad = els.taskSquad.value.trim();
+      task.status = els.taskStatus.value;
+      task.priority = els.taskPriority.value;
+      task.progress = Math.round(progress);
+      task.start = start;
+      task.end = end;
+
+      updateProjectBounds();
+      fillFilters();
+      refresh(true);
+      closeTaskModal();
+    }
+
+    function addBacklogItem() {
+      const name = els.newTaskName.value.trim();
+      const start = els.newTaskStart.value;
+      const end = els.newTaskEnd.value;
+      const progress = Number(els.newTaskProgress.value);
+
+      if (!name) {
+        showNewTaskFormError("Informe o nome da tarefa.");
+        return;
+      }
+
+      if (!start || !end) {
+        showNewTaskFormError("Informe as datas de início e fim.");
+        return;
+      }
+
+      if (parseLocalDate(end) < parseLocalDate(start)) {
+        showNewTaskFormError("A data de fim não pode ser anterior à data de início.");
+        return;
+      }
+
+      if (Number.isNaN(progress) || progress < 0 || progress > 100) {
+        showNewTaskFormError("O progresso precisa estar entre 0 e 100.");
+        return;
+      }
+
+      projectData.tasks.push({
+        id: getNextTaskId(),
+        name,
+        start,
+        end,
+        progress: Math.round(progress),
+        dependencies: els.newTaskDependency.value,
+        squad: els.newTaskSquad.value.trim() || "Produto",
+        owner: els.newTaskOwner.value.trim() || "A definir",
+        status: els.newTaskStatus.value,
+        priority: els.newTaskPriority.value,
+        description: els.newTaskDescription.value.trim(),
+        custom_class: "bar-planejamento"
+      });
+
+      updateProjectBounds();
+      fillFilters();
+      refresh(true);
+      closeNewTaskModal();
+      els.backlogAccordion.open = true;
+    }
+
+    function updateActiveViewButton() {
+      document.querySelectorAll("[data-view]").forEach(button => {
+        button.classList.toggle("active", button.dataset.view === currentView);
+      });
+    }
+
+    function refresh(recreateGantt = true) {
+      const tasks = getFilteredTasks();
+      renderMetrics(tasks);
+      renderTable(tasks);
+      if (recreateGantt) renderGantt(tasks);
+    }
+
+    // ==========================================================
+    // 5) Eventos da tela
+    // ==========================================================
+    function bindEvents() {
+      els.search.addEventListener("input", () => refresh(true));
+      els.squad.addEventListener("change", () => refresh(true));
+      els.status.addEventListener("change", () => refresh(true));
+
+      document.querySelectorAll("[data-view]").forEach(button => {
+        button.addEventListener("click", () => {
+          currentView = button.dataset.view;
+          updateActiveViewButton();
+          refresh(true);
+        });
+      });
+
+      els.resetBtn.addEventListener("click", () => {
+        els.search.value = "";
+        els.squad.value = "all";
+        els.status.value = "all";
+        currentView = "Week";
+        updateActiveViewButton();
+        refresh(true);
+      });
+
+      els.exportBtn.addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(projectData, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "projeto-rh-gantt-mock.json";
+        link.click();
+        URL.revokeObjectURL(url);
+      });
+
+      els.closeTaskModal.addEventListener("click", closeTaskModal);
+      els.cancelTaskEdit.addEventListener("click", closeTaskModal);
+      els.taskForm.addEventListener("submit", event => {
+        event.preventDefault();
+        saveSelectedTask();
+      });
+      els.taskModal.addEventListener("click", event => {
+        if (event.target === els.taskModal) closeTaskModal();
+      });
+      els.switchProjectBtn.addEventListener("click", openProjectModal);
+      els.closeProjectModal.addEventListener("click", closeProjectModal);
+      els.projectModal.addEventListener("click", event => {
+        if (event.target === els.projectModal) closeProjectModal();
+      });
+      els.addBacklogItemBtn.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        openNewTaskModal();
+      });
+      els.closeNewTaskModal.addEventListener("click", closeNewTaskModal);
+      els.cancelNewTask.addEventListener("click", closeNewTaskModal);
+      els.newTaskForm.addEventListener("submit", event => {
+        event.preventDefault();
+        addBacklogItem();
+      });
+      els.newTaskModal.addEventListener("click", event => {
+        if (event.target === els.newTaskModal) closeNewTaskModal();
+      });
+      els.sidebarToggle.addEventListener("click", toggleSidebar);
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !els.taskModal.hidden) closeTaskModal();
+        if (event.key === "Escape" && !els.projectModal.hidden) closeProjectModal();
+        if (event.key === "Escape" && !els.newTaskModal.hidden) closeNewTaskModal();
+      });
+    }
+
+    // ==========================================================
+    // 6) Boot
+    // ==========================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      if (typeof gantt === "undefined") {
+        els.gantt.innerHTML = `
+          <div class="p-10 text-center text-red-600">
+            <p class="font-black text-xl">Biblioteca DHTMLX Gantt não carregou.</p>
+            <p class="mt-2">Verifique sua conexão com a internet ou baixe os arquivos da CDN localmente.</p>
+          </div>
+        `;
+        return;
+      }
+
+      fillFilters();
+      renderHeader();
+      bindEvents();
+      refresh(true);
+    });
+  </script>
+</body>
+</html>
